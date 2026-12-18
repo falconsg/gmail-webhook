@@ -1,0 +1,12 @@
+{
+  "description": "An order that exists only as an HTML table",
+  "secret": "whsec_bm90LWEtc2VjcmV0LW9ubHktZm9yLWZpeHR1cmVzISE=",
+  "signedAt": "2026-12-15T12:00:00Z",
+  "headers": {
+    "content-type": "application/json",
+    "webhook-id": "em_ajDpDPxCLmsHzMsZEEoKukcXM0KOw9I_9M64PDqAQS8",
+    "webhook-timestamp": "1797336000",
+    "webhook-signature": "v1,x9Nqwiz7CqXlFFxnQWb8gJAP7/Ita1NHTmjH6ciY5mI="
+  },
+  "body": "{\"version\":\"1.0\",\"type\":\"email.received\",\"id\":\"em_ajDpDPxCLmsHzMsZEEoKukcXM0KOw9I_9M64PDqAQS8\",\"route\":\"orders\",\"mailbox\":\"mail@hvac.example\",\"message\":{\"id\":\"18c2f0a000000003\",\"threadId\":\"18c2f0a000000003\",\"internetMessageId\":\"<1797329100000@cafe.example>\",\"from\":{\"name\":\"Dana Example\",\"address\":\"dana@cafe.example\"},\"replyTo\":[],\"to\":[{\"name\":\"\",\"address\":\"mail@hvac.example\"}],\"cc\":[],\"subject\":\"Order for next week\",\"receivedAt\":\"2026-12-15T10:05:00.000Z\",\"sentAt\":\"2026-12-15T10:04:57.000Z\",\"text\":\"Hi, please send us:\\nItem | SKU | Quantity\\nAir filter 16x25 | FLT-1625 | 12\\nThermostat | THM-200 | 1\\nShip to: 12 Sample Street, Springfield\\nThanks,\\nDana\",\"htmlText\":\"Hi, please send us:\\nItem | SKU | Quantity\\nAir filter 16x25 | FLT-1625 | 12\\nThermostat | THM-200 | 1\\nShip to: 12 Sample Street, Springfield\\nThanks,\\nDana\",\"attachments\":[],\"authentication\":{\"checkedBy\":\"mx.google.com\",\"senderVerified\":true,\"spf\":{\"result\":\"pass\",\"domain\":\"cafe.example\"},\"dkim\":[{\"result\":\"pass\",\"domain\":\"cafe.example\"}],\"dmarc\":{\"result\":\"pass\",\"domain\":\"cafe.example\"}}},\"warnings\":[]}"
+}

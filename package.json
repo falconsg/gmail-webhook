@@ -1,0 +1,38 @@
+{
+  "name": "gmail-intake",
+  "version": "1.0.0",
+  "description": "Cloudflare Worker that watches a Gmail label and delivers each new message, as signed structured data, to the app that should handle it.",
+  "author": "Falcon Software Group (falconsg.com)",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.19"
+  },
+  "scripts": {
+    "demo": "node --disable-warning=ExperimentalWarning demo/start.mjs walkthrough",
+    "demo:web": "node --disable-warning=ExperimentalWarning demo/start.mjs server",
+    "fixtures": "node --disable-warning=ExperimentalWarning demo/start.mjs fixtures",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build:check": "wrangler deploy --dry-run --outdir dist",
+    "test:runtime": "npm run build:check && node --test test/runtime/worker.test.mjs",
+    "check": "npm run typecheck && npm test && npm run test:runtime"
+  },
+  "dependencies": {
+    "htmlparser2": "12.0.0",
+    "postal-mime": "4.2.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261216.1",
+    "@types/node": "26.6.12",
+    "miniflare": "5.20261216.0",
+    "standardwebhooks": "1.4.2",
+    "typescript": "7.1.2",
+    "vite": "8.4.4",
+    "vitest": "5.1.2",
+    "wrangler": "4.176.0"
+  }
+}

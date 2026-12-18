@@ -1,0 +1,12 @@
+{
+  "description": "An invoice with a PDF from a verified sender",
+  "secret": "whsec_bm90LWEtc2VjcmV0LW9ubHktZm9yLWZpeHR1cmVzISE=",
+  "signedAt": "2026-12-15T12:00:00Z",
+  "headers": {
+    "content-type": "application/json",
+    "webhook-id": "em_rph2z47IvK29HFquKetB6rCBkXuBVbL7Lh-ZtpN3TfM",
+    "webhook-timestamp": "1797336000",
+    "webhook-signature": "v1,JGcvk2ZAwInqI8UKl/4Ijtoeh+pD6IRWundTk/Qnkok="
+  },
+  "body": "{\"version\":\"1.0\",\"type\":\"email.received\",\"id\":\"em_rph2z47IvK29HFquKetB6rCBkXuBVbL7Lh-ZtpN3TfM\",\"route\":\"invoices\",\"mailbox\":\"mail@hvac.example\",\"message\":{\"id\":\"18c2f0a000000001\",\"threadId\":\"18c2f0a000000001\",\"internetMessageId\":\"<1797325920000@supply.example>\",\"from\":{\"name\":\"Sample Supply House\",\"address\":\"billing@supply.example\"},\"replyTo\":[],\"to\":[{\"name\":\"\",\"address\":\"mail@hvac.example\"}],\"cc\":[],\"subject\":\"Invoice 1042 from Sample Supply House\",\"receivedAt\":\"2026-12-15T09:12:00.000Z\",\"sentAt\":\"2026-12-15T09:11:57.000Z\",\"text\":\"Hello,\\n\\nInvoice 1042 for $412.50 is attached. It is due on January 13.\\n\\nSample Supply House\\n\",\"htmlText\":\"Hello,\\nInvoice 1042 for $412.50 is attached. It is due on January 13.\\nSample Supply House\",\"attachments\":[{\"id\":\"1\",\"name\":\"invoice-1042.pdf\",\"type\":\"application/pdf\",\"size\":825,\"sha256\":\"b2fc8154edd76fac6022963c30d2dc322ec517b0379d3a15c9e5ea363ae491a1\",\"inline\":false,\"url\":\"https://intake.example.com/attachments/invoice-1042.pdf\",\"urlExpiresAt\":\"2026-12-22T12:00:00.000Z\"}],\"authentication\":{\"checkedBy\":\"mx.google.com\",\"senderVerified\":true,\"spf\":{\"result\":\"pass\",\"domain\":\"supply.example\"},\"dkim\":[{\"result\":\"pass\",\"domain\":\"supply.example\"}],\"dmarc\":{\"result\":\"pass\",\"domain\":\"supply.example\"}}},\"warnings\":[]}"
+}

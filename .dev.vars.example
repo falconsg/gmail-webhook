@@ -1,0 +1,10 @@
+# Local development secrets for `wrangler dev`.
+# Copy to .dev.vars (git-ignored) and fill in real values. In production set
+# each one with `npx wrangler secret put <NAME>` instead. These are FAKE values.
+
+GOOGLE_CLIENT_ID="000000000000-fakeclientid.apps.googleusercontent.com"
+GOOGLE_CLIENT_SECRET="fake-google-client-secret"
+# 32 random bytes: node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+TOKEN_ENCRYPTION_KEY="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+# One per route: node -e "console.log('whsec_' + require('crypto').randomBytes(32).toString('base64'))"
+INVOICES_SIGNING_SECRET="whsec_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="

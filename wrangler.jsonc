@@ -1,0 +1,40 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "gmail-intake",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  // nodejs_compat: Buffer and streaming SHA-256.
+  // global_fetch_strictly_public: lets this Worker reach a receiving app that is a Worker on the same domain.
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+
+  // Put your own address here (SETUP.md, step 1):
+  // "routes": [{ "pattern": "mail-intake.example.com", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+
+  // Look for new mail every minute.
+  "triggers": { "crons": ["* * * * *"] },
+
+  // Request logging stays off because attachment links are secrets and would be in it.
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
+
+  // Sealed Google tokens, the delivery queue and browser sessions.
+  "durable_objects": { "bindings": [{ "name": "STORE", "class_name": "IntakeStore" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["IntakeStore"] }],
+
+  // Settings that are not secret. Secrets (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, TOKEN_ENCRYPTION_KEY
+  // and one signing secret per route) are set with `wrangler secret put`, never here.
+  "vars": {
+    "PUBLIC_URL": "https://mail-intake.example.com",
+    "MAILBOX": "invoices@example.com",
+    "ADMIN_EMAILS": "owner@example.com",
+    "ROUTES": [
+      {
+        "name": "invoices",
+        "label": "Invoices",
+        "url": "https://invoices.example.com/email",
+        "secret": "INVOICES_SIGNING_SECRET"
+      }
+    ]
+  }
+}

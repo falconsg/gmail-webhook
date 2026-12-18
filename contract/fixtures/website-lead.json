@@ -1,0 +1,12 @@
+{
+  "description": "A contact form message with the customer in Reply-To",
+  "secret": "whsec_bm90LWEtc2VjcmV0LW9ubHktZm9yLWZpeHR1cmVzISE=",
+  "signedAt": "2026-12-15T12:00:00Z",
+  "headers": {
+    "content-type": "application/json",
+    "webhook-id": "em_BfKI7cEabi5eluebFY696cIFf6rYunqpL2_lnA4HV1o",
+    "webhook-timestamp": "1797336000",
+    "webhook-signature": "v1,x+qQFvb4dxTUOwonfVllUvWdEoku2TeyqhR97KYAw8s="
+  },
+  "body": "{\"version\":\"1.0\",\"type\":\"email.received\",\"id\":\"em_BfKI7cEabi5eluebFY696cIFf6rYunqpL2_lnA4HV1o\",\"route\":\"leads\",\"mailbox\":\"mail@hvac.example\",\"message\":{\"id\":\"18c2f0a000000004\",\"threadId\":\"18c2f0a000000004\",\"internetMessageId\":\"<1797330600000@website.example>\",\"from\":{\"name\":\"Website form\",\"address\":\"forms@website.example\"},\"replyTo\":[{\"name\":\"Sam Sample\",\"address\":\"sam@home.example\"}],\"to\":[{\"name\":\"\",\"address\":\"mail@hvac.example\"}],\"cc\":[],\"subject\":\"New request from your website\",\"receivedAt\":\"2026-12-15T10:30:00.000Z\",\"sentAt\":\"2026-12-15T10:29:57.000Z\",\"text\":\"Name: Sam Sample\\nPhone: 555-0142\\nMessage: Our heating stopped last night. Can someone come today?\\n\",\"htmlText\":null,\"attachments\":[],\"authentication\":{\"checkedBy\":\"mx.google.com\",\"senderVerified\":true,\"spf\":{\"result\":\"pass\",\"domain\":\"website.example\"},\"dkim\":[{\"result\":\"pass\",\"domain\":\"website.example\"}],\"dmarc\":{\"result\":\"pass\",\"domain\":\"website.example\"}}},\"warnings\":[]}"
+}

@@ -1,0 +1,12 @@
+{
+  "description": "Claims to come from a known supplier, but DKIM and DMARC failed",
+  "secret": "whsec_bm90LWEtc2VjcmV0LW9ubHktZm9yLWZpeHR1cmVzISE=",
+  "signedAt": "2026-12-15T12:00:00Z",
+  "headers": {
+    "content-type": "application/json",
+    "webhook-id": "em_LfIgfcbi3RRxY_5IHJmzVJQNjhA8TR5KD3jtyHfjrZQ",
+    "webhook-timestamp": "1797336000",
+    "webhook-signature": "v1,XKtYF2AMUDpg//11TWDj0y5snj9+F9WksFgcCMzu2SQ="
+  },
+  "body": "{\"version\":\"1.0\",\"type\":\"email.received\",\"id\":\"em_LfIgfcbi3RRxY_5IHJmzVJQNjhA8TR5KD3jtyHfjrZQ\",\"route\":\"invoices\",\"mailbox\":\"mail@hvac.example\",\"message\":{\"id\":\"18c2f0a000000002\",\"threadId\":\"18c2f0a000000002\",\"internetMessageId\":\"<1797327600000@supply.example>\",\"from\":{\"name\":\"Sample Supply House\",\"address\":\"billing@supply.example\"},\"replyTo\":[],\"to\":[{\"name\":\"\",\"address\":\"mail@hvac.example\"}],\"cc\":[],\"subject\":\"Our bank details have changed\",\"receivedAt\":\"2026-12-15T09:40:00.000Z\",\"sentAt\":\"2026-12-15T09:39:57.000Z\",\"text\":\"Please pay invoice 1042 to our new account 000-000-000 today.\\n\",\"htmlText\":null,\"attachments\":[],\"authentication\":{\"checkedBy\":\"mx.google.com\",\"senderVerified\":false,\"spf\":{\"result\":\"softfail\",\"domain\":\"supply.example\"},\"dkim\":[{\"result\":\"fail\",\"domain\":\"supply.example\"}],\"dmarc\":{\"result\":\"fail\",\"domain\":\"supply.example\"}}},\"warnings\":[]}"
+}
