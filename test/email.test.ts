@@ -64,8 +64,10 @@ describe('readAuthentication', () => {
       `x) smtp.mailfrom=a@b.example; ${inject}; y (@evil.example`,
       `x\\); ${inject} (@evil.example`,
       `x; ${inject} y@evil.example`,
+      `x) smtp.mailfrom=a@b.example; ${inject}; (@evil.example`,
+      `x) smtp.mailfrom=a@b.example; ${inject}; z="@evil.example`,
     ]) {
-      for (const mailfrom of [address, 'x@evil.example']) {
+      for (const mailfrom of [address, 'x@evil.example', `"${address}"`, '"x"@evil.example']) {
         const header = `mx.google.com; spf=pass (google.com: domain of ${address} designates 192.0.2.1 as permitted sender) smtp.mailfrom=${mailfrom}`;
         expect(read([header]).senderVerified, header).toBe(false);
       }
@@ -225,19 +227,22 @@ describe('readMessage', () => {
       body: { size: jis.length, data: jis.toString('base64url') },
     };
     expect((await read(payload({ parts: [part] }))).message.text).toBe('日本 ok');
+    // The same declaration, but the bytes are UTF-8 already.
+    part.body = { data: Buffer.from('日本 ok').toString('base64url') };
+    expect((await read(payload({ parts: [part] }))).message.text).toBe('日本 ok');
   });
 
   it('reads only the start of a huge body, and is not slowed down by an odd date', async () => {
     let sent = 0;
-    const endless = new ReadableStream<Uint8Array>({ pull: (c) => c.enqueue(new Uint8Array(65_536).fill(++sent && 0x20)) });
+    const endless = () => new ReadableStream<Uint8Array>({ pull: (c) => c.enqueue(new Uint8Array(65_536).fill(++sent && 0x20)) });
     const started = performance.now();
     const { warnings } = await readMessage(
-      { id: 'm1', threadId: 't1', internalDate: '1797325920000', payload: payload({ parts: [{ partId: '0', mimeType: 'text/plain', filename: '', body: { attachmentId: 'a', size: 6e7 } }], headers: [['Date', '('.repeat(100_000)]] }) },
-      async () => endless,
+      { id: 'm1', threadId: 't1', internalDate: '1797325920000', payload: payload({ parts: ['0', '1', '2'].map((partId) => ({ partId, mimeType: 'text/plain', filename: '', body: { attachmentId: 'a', size: 6e7 } })), headers: [['Date', '('.repeat(100_000)]] }) },
+      async () => endless(),
       async () => ({ url: '', urlExpiresAt: '' }),
     );
     expect(warnings).toEqual(['text_truncated']);
-    expect(sent).toBeLessThan(70);
+    expect(sent).toBeLessThan(80); // 64 make 4 MB, for all three bodies together
     expect(performance.now() - started).toBeLessThan(2_000);
   });
 

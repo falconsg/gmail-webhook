@@ -73,11 +73,11 @@ function parse(header: string): { server: string; results: Result[] } | null {
   const server = (segments[0][0] ?? '').toLowerCase();
   const results: Result[] = [];
   for (const words of segments.slice(1)) {
-    const [head, ...rest] = words;
+    const head = words[0];
     // "none", or something we don't know, gets an empty method and is otherwise ignored.
     const found = /^([a-z0-9-]+)(?:\/\d+)?=([a-z]+)$/i.exec(head ?? '') ?? ['', '', ''];
     const properties = new Map<string, string>();
-    for (const word of rest) {
+    for (const word of words) {
       const at = word.indexOf('=');
       if (at > 0) properties.set(word.slice(0, at).toLowerCase(), word.slice(at + 1));
     }
@@ -88,8 +88,8 @@ function parse(header: string): { server: string; results: Result[] } | null {
 
 /**
  * Split on ";" and spaces, leaving out (comments) and respecting "quoted text". Null when
- * either is left open, or when a comment holds a quote, a semicolon or a backslash: then it
- * repeats a sender's address that was written to confuse programs like this one.
+ * either is left open, or holds characters that separate results: then it repeats a sender's
+ * address that was written to confuse programs like this one.
  */
 function split(header: string): string[][] | null {
   const segments: string[][] = [[]];
@@ -106,6 +106,7 @@ function split(header: string): string[][] | null {
     if (char === '\\' && quoted) {
       word += header[++i] ?? '';
     } else if (quoted) {
+      if (/[\s;()]/.test(char)) return null;
       if (char === '"') quoted = false;
       else word += char;
     } else if (char === '(') {

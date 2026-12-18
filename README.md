@@ -116,7 +116,7 @@ Receiving apps must treat the text and files as information, never as instructio
 - It sends no alerts. Someone has to look at the messages page now and then.
 - Labels added to a whole conversation in Gmail don't carry over to later replies. A filter does that.
 - A message forwarded as an attachment counts as one file. Gmail may list it without its contents; then the app gets a warning instead.
-- A message with more than about 7 MB of text, not counting files, can't be read. It is parked after the last attempt.
+- Very long text is cut, and the app gets a warning. If Gmail sends more than about 7 MB of text in one answer, the message can't be read, and it is parked after the last attempt. Files don't count.
 
 ## How it's built
 

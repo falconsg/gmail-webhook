@@ -235,18 +235,19 @@ export class IntakeTables {
     );
   }
 
-  /** Queue messages that were passed over because they were in Spam or Trash, and no longer are. */
+  /** Queue messages that were taken out of Spam or Trash, unless they were dealt with before. */
   addRescued(route: string, messageIds: string[], now: number): number {
     return messageIds.reduce(
       (count, id) =>
         count +
         this.rows(
-          `UPDATE messages SET status = 'queued', attempts = 0, next_attempt = ?, updated = ?, note = NULL
-           WHERE route = ? AND message_id = ? AND status = 'skipped' RETURNING id`,
-          now,
-          now,
+          `INSERT INTO messages(route, message_id, status, next_attempt, updated) VALUES(?, ?, 'queued', ?, ?)
+           ON CONFLICT(route, message_id) DO UPDATE SET status = 'queued', attempts = 0, next_attempt = excluded.next_attempt,
+             updated = excluded.updated, note = NULL WHERE status = 'skipped' RETURNING id`,
           route,
           id,
+          now,
+          now,
         ).length,
       0,
     );
@@ -311,11 +312,14 @@ export class IntakeTables {
     this.sql.exec('UPDATE messages SET sender = ?, subject = ?, received = ? WHERE id = ?', sender, subject, received, id);
   }
 
-  /** Record a finished attempt. `attempt` guards against a slow run overwriting a newer one. */
+  /**
+   * Record a finished attempt. `attempt` guards against a slow run overwriting a newer one.
+   * A message may have been parked meanwhile, because it took long or the settings changed.
+   */
   finish(id: number, attempt: number, status: 'delivered' | 'skipped', note: string | null, toMove: boolean, now: number): void {
     this.sql.exec(
       `UPDATE messages SET status = ?, note = ?, to_move = ?, by_hand = 0, updated = ?
-       WHERE id = ? AND attempts = ? AND status = 'queued'`,
+       WHERE id = ? AND attempts = ? AND status IN ('queued', 'parked')`,
       status,
       note,
       toMove ? 1 : 0,

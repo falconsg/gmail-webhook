@@ -103,16 +103,18 @@ describe('finding messages', () => {
   it('takes a message that is rescued from Spam, but not an old one that gets a star', async () => {
     const h = await harness();
     const old = h.google.receive(note('old'), 'Invoices');
+    const early = h.google.receive(note('in Spam from the start'), 'Invoices', 'SPAM');
     await h.run();
     const id = h.google.receive(note('rescued'), 'Invoices', 'SPAM');
     await h.run();
     expect((await status(h, id))?.status).toBe('skipped');
     h.google.unlabel(id, 'SPAM');
+    h.google.unlabel(early, 'SPAM');
     h.google.labels.set('STARRED', 'STARRED');
     h.google.label(old, 'STARRED');
     await h.run();
     await h.run();
-    expect(h.received.map((e) => e.message.subject)).toEqual(['rescued']);
+    expect(h.received.map((e) => e.message.subject)).toEqual(['rescued', 'in Spam from the start']);
   });
 
   it('keeps the position of the first page, so nothing is missed that arrives between two pages', async () => {
@@ -213,6 +215,19 @@ describe('delivering', () => {
     }
     expect(await store.claim('invoices', Date.now())).toBeNull();
     expect((await status(h, id))?.status).toBe('parked');
+  });
+
+  it('records a delivery that finishes after the route was taken out of the settings', async () => {
+    const h = await harness();
+    await h.run();
+    const id = h.google.receive(note('slow'), 'Invoices');
+    const { store } = h.services;
+    await store.addNew('invoices', [id], Date.now());
+    const row = (await store.claim('invoices', Date.now()))!;
+    await store.parkOthers(['other'], Date.now());
+    expect((await status(h, id))?.status).toBe('parked');
+    await store.finish(row.id, row.attempts, 'delivered', null, false, Date.now());
+    expect((await status(h, id))?.status).toBe('delivered');
   });
 
   it('ignores the result of an attempt that was given up on', async () => {

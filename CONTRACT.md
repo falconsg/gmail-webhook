@@ -48,6 +48,8 @@ If the work takes longer, save the event, answer, and work afterwards.
 
 **Failures are tried again** after 1 minute, 5 minutes, 30 minutes, 2 hours, 6 hours and 12 hours.
 Then the message waits for a person.
+If your app can't be reached, or answers 429, 502, 503 or 504, the other messages on that route wait until the next minute too.
+Use any other error for a problem with one message, so the rest still get through.
 
 **Order is not guaranteed.**
 Use `receivedAt` if it matters.

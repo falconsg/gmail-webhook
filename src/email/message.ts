@@ -8,7 +8,7 @@ import { readAuthentication } from './authentication';
 import { htmlToText } from './html-to-text';
 
 const MAX_TEXT = 200_000;
-/** How much of one body is read. Far more than MAX_TEXT, because most of an HTML body is markup. */
+/** How much text is read for one message. Far more than MAX_TEXT, because most of an HTML body is markup. */
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
 
 /** Opens the bytes of a part that Gmail keeps separately. */
@@ -24,9 +24,11 @@ export async function readMessage(
   const { bodies, files } = sortParts(message.payload);
   const texts = { plain: [] as string[], html: [] as string[] };
   const cutOff = { plain: false, html: false };
+  let budget = MAX_BODY_BYTES;
   for (const part of bodies) {
     const kind = isHtml(part) ? 'html' : 'plain';
-    const { text, complete } = await partText(part, open);
+    const { text, size, complete } = await partText(part, open, budget);
+    budget -= size;
     texts[kind].push(text);
     if (!complete) cutOff[kind] = true;
   }
@@ -135,23 +137,25 @@ function headers(part: GmailPart, name: string): string[] {
   return (part.headers ?? []).filter((h) => h.name.toLowerCase() === name).map((h) => h.value);
 }
 
-async function partText(part: GmailPart, open: OpenAttachment): Promise<{ text: string; complete: boolean }> {
+async function partText(part: GmailPart, open: OpenAttachment, max: number): Promise<{ text: string; size: number; complete: boolean }> {
   const stream = await openPart(part, open);
-  if (!stream) return { text: '', complete: true };
-  const { bytes, complete } = await readStart(stream, MAX_BODY_BYTES);
+  if (!stream) return { text: '', size: 0, complete: true };
+  const { bytes, complete } = await readStart(stream, max);
+  const size = bytes.length;
   const declared = /charset\s*=\s*"?([^\s";]+)/i.exec(headers(part, 'content-type')[0] ?? '')?.[1];
   // Valid UTF-8 is taken as UTF-8 whatever the sender declared. Only iso-2022 text, common
   // in Japan, also looks like valid UTF-8, so there the declaration goes first.
   const charsets = declared && /^iso-2022-/i.test(declared) ? [declared, 'utf-8'] : ['utf-8', declared];
+  const last = charsets[1]; // nothing better follows, so odd bytes are replaced
   for (const charset of charsets) {
     try {
       // "stream" because the last character may be cut in half.
-      if (charset) return { text: new TextDecoder(charset, { fatal: charset === 'utf-8' }).decode(bytes, { stream: !complete }), complete };
+      if (charset) return { text: new TextDecoder(charset, { fatal: charset !== last }).decode(bytes, { stream: !complete }), size, complete };
     } catch {
       // Not in this character set, or one we don't know.
     }
   }
-  return { text: new TextDecoder('windows-1252').decode(bytes), complete };
+  return { text: new TextDecoder('windows-1252').decode(bytes), size, complete };
 }
 
 /** Read up to `max` bytes and drop the rest. */
