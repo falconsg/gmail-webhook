@@ -88,7 +88,7 @@ async function post({ fetcher }: Services, route: Route, event: EmailEvent): Pro
     response = await fetcher(route.url, {
       method: 'POST',
       redirect: 'manual', // a signed message goes to the configured address and nowhere else
-      headers: { 'Content-Type': 'application/json', 'User-Agent': 'gmail-intake', ...(await signedHeaders(event.id, body, route.signingSecret)) },
+      headers: { 'Content-Type': 'application/json', 'User-Agent': 'gmail-webhook', ...(await signedHeaders(event.id, body, route.signingSecret)) },
       body,
       signal: AbortSignal.timeout(ANSWER_TIMEOUT),
     });

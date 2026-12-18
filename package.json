@@ -1,5 +1,5 @@
 {
-  "name": "gmail-intake",
+  "name": "gmail-webhook",
   "version": "1.0.0",
   "description": "Cloudflare Worker that watches a Gmail label and delivers each new message, as signed structured data, to the app that should handle it.",
   "author": "Falcon Software Group (falconsg.com)",

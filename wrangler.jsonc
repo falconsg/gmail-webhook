@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "gmail-intake",
+  "name": "gmail-webhook",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   // nodejs_compat: Buffer and streaming SHA-256.

@@ -1,7 +1,7 @@
 # Email intake contract, version 1.0
 
 What an app receives for each message, and what it has to do with it.
-The sender may be this repository or anything else that follows the same contract.
+The sender may be `gmail-webhook` or anything else that follows the same contract.
 
 To use it, copy these into your app:
 

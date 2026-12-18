@@ -1,7 +1,7 @@
 /**
  * Receiving end of the email intake contract, version 1.0.
  *
- * Copy this one file into an app that receives email from gmail-intake. It needs
+ * Copy this one file into an app that receives email from gmail-webhook. It needs
  * nothing else and runs on Cloudflare Workers, Node 22 and browsers alike.
  * CONTRACT.md explains every field.
  *

@@ -1,6 +1,7 @@
-# Gmail intake
+# Gmail webhook
 
-Watches a label in a Google Workspace mailbox and hands each new message to the app that should deal with it: an invoice to the bookkeeping app, an order to the shop, a request to the sales app.
+A Gmail webhook for businesses on Google Workspace.
+It watches a label in a mailbox and hands each new message to the app that should deal with it: an invoice to the bookkeeping app, an order to the shop, a request to the sales app.
 
 Each message arrives as clean data: who sent it, the text, the files, and whether the sender is who they claim to be.
 It does not interpret mail and does not use AI.
