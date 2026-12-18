@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { downloadAttachment } from '../contract/email-intake';
 import { connectDemo } from '../demo/environment';
 import { filePart, INVOICE_PDF, MAIL, mail, note, textPart } from '../demo/mail';
+import { GmailClient } from '../src/google/gmail';
 import { MAX_ATTEMPTS, RETRY_AFTER } from '../src/store/store';
 import { handleRequest } from '../src/web/router';
 import { type Harness, harness } from './helpers';
@@ -99,6 +100,46 @@ describe('finding messages', () => {
     expect(h.received.map((e) => e.message.subject)).toEqual(['spam']);
   });
 
+  it('takes a message that is rescued from Spam, but not an old one that gets a star', async () => {
+    const h = await harness();
+    const old = h.google.receive(note('old'), 'Invoices');
+    await h.run();
+    const id = h.google.receive(note('rescued'), 'Invoices', 'SPAM');
+    await h.run();
+    expect((await status(h, id))?.status).toBe('skipped');
+    h.google.unlabel(id, 'SPAM');
+    h.google.labels.set('STARRED', 'STARRED');
+    h.google.label(old, 'STARRED');
+    await h.run();
+    await h.run();
+    expect(h.received.map((e) => e.message.subject)).toEqual(['rescued']);
+  });
+
+  it('keeps the position of the first page, so nothing is missed that arrives between two pages', async () => {
+    const pages = [{ historyId: '10', nextPageToken: 'p2' }, { historyId: '12' }];
+    const gmail = new GmailClient({ accessToken: async () => 'token' }, async () => Response.json(pages.shift()));
+    const cursors: string[] = [];
+    for await (const page of gmail.newSince('5', 'Label_1')) cursors.push(page.cursor);
+    expect(cursors).toEqual(['10', '10']);
+  });
+
+  it('shows a person what was still queued when a route is renamed or gets another label', async () => {
+    const h = await harness();
+    await h.run();
+    const id = h.google.receive(note('in between'), 'Invoices');
+    h.answers.push(500);
+    await h.run();
+    const [route] = h.services.config.routes;
+    h.google.addLabel('Bills');
+    h.services.config.routes = [{ ...route, label: 'Bills' }];
+    await h.run();
+    expect(await status(h, id)).toMatchObject({ status: 'parked', note: 'The label of this route was changed before delivery' });
+    await h.services.store.resend((await status(h, id))!.id, Date.now());
+    h.services.config.routes = [{ ...route, name: 'bills', label: 'Bills' }];
+    await h.run();
+    expect(await status(h, id)).toMatchObject({ status: 'parked', note: 'This route is no longer in the settings' });
+  });
+
   it('reports a label that does not exist', async () => {
     const h = await harness();
     h.google.labels.delete(h.google.labelId('Invoices'));
@@ -134,16 +175,28 @@ describe('delivering', () => {
     expect(new Set(h.received.map((e) => e.id)).size).toBe(1);
   });
 
-  it('holds back the rest of a route after a failure, and does not follow redirects', async () => {
+  it('holds back the rest of a route while the app is down, but not behind one bad message', async () => {
+    for (const [answer, first] of [['drop', ['one']], [503, ['one']], [429, ['one']], [400, ['one', 'two']], [500, ['one', 'two']]] as const) {
+      const h = await harness();
+      await h.run();
+      h.google.receive(note('one'), 'Invoices');
+      h.google.receive(note('two'), 'Invoices');
+      h.answers.push(answer);
+      await h.run();
+      expect(h.received.map((e) => e.message.subject), String(answer)).toEqual(first);
+      await h.run();
+      expect(h.received.map((e) => e.message.subject), String(answer)).toEqual(['one', 'two']);
+    }
+  });
+
+  it('does not follow redirects', async () => {
     const h = await harness();
     await h.run();
-    h.google.receive(note('one'), 'Invoices');
-    h.google.receive(note('two'), 'Invoices');
+    const id = h.google.receive(note('one'), 'Invoices');
     h.answers.push(302);
     await h.run();
-    expect(h.received.map((e) => e.message.subject)).toEqual(['one']);
-    await h.run();
-    expect(h.received.map((e) => e.message.subject)).toEqual(['one', 'two']);
+    expect(h.received).toHaveLength(1);
+    expect((await status(h, id))?.note).toBe('The app answered with HTTP 302');
   });
 
   it('parks a message that crashes the server every time', async () => {

@@ -34,8 +34,13 @@ interface MessageRef {
   labelIds?: string[];
 }
 
+interface LabelChange {
+  message: MessageRef;
+  labelIds?: string[];
+}
+
 interface HistoryPage {
-  history?: { messagesAdded?: { message: MessageRef }[]; labelsAdded?: { message: MessageRef; labelIds?: string[] }[] }[];
+  history?: { messagesAdded?: { message: MessageRef }[]; labelsAdded?: LabelChange[]; labelsRemoved?: LabelChange[] }[];
   nextPageToken?: string;
   historyId: string;
 }
@@ -76,8 +81,12 @@ export class GmailClient {
     } while (pageToken);
   }
 
-  /** Messages that arrived with the label, or were given it, since `cursor`. Throws "missing" when the cursor has expired. */
-  async *newSince(cursor: string, labelId: string): AsyncGenerator<{ ids: string[]; cursor: string }> {
+  /**
+   * Messages that arrived with the label, or were given it, since `cursor`, and labelled ones
+   * that were taken out of Spam or Trash. Throws "missing" when the cursor has expired.
+   */
+  async *newSince(cursor: string, labelId: string): AsyncGenerator<{ ids: string[]; rescued: string[]; cursor: string }> {
+    let next: string | undefined;
     let pageToken: string | undefined;
     do {
       const query = new URLSearchParams([
@@ -85,18 +94,24 @@ export class GmailClient {
         ['labelId', labelId],
         ['historyTypes', 'messageAdded'],
         ['historyTypes', 'labelAdded'],
+        ['historyTypes', 'labelRemoved'],
         ['maxResults', String(PAGE_SIZE)],
         ...(pageToken ? [['pageToken', pageToken]] : []),
       ]);
       const page = await this.json<HistoryPage>(`/history?${query}`);
       const ids = new Set<string>();
+      const rescued = new Set<string>();
       for (const record of page.history ?? []) {
         for (const { message } of record.messagesAdded ?? []) {
           if (!message.labelIds || message.labelIds.includes(labelId)) ids.add(message.id);
         }
         for (const { message, labelIds } of record.labelsAdded ?? []) if (labelIds?.includes(labelId)) ids.add(message.id);
+        for (const { message, labelIds } of record.labelsRemoved ?? []) if (labelIds?.some((l) => l === 'SPAM' || l === 'TRASH')) rescued.add(message.id);
       }
-      yield { ids: [...ids], cursor: page.historyId };
+      // The first page's position. A later page may name a newer one, and something that
+      // arrived between the two would be passed over. Reading a little twice does no harm.
+      next ??= page.historyId;
+      yield { ids: [...ids], rescued: [...rescued], cursor: next };
       pageToken = page.nextPageToken;
     } while (pageToken);
   }

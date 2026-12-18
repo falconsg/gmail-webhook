@@ -20,6 +20,7 @@ export interface RouteReport {
 export async function runIntake(services: Services): Promise<RouteReport[]> {
   const { store } = services;
   await store.tidy(Date.now());
+  await store.parkOthers(services.config.routes.map((route) => route.name), Date.now());
   if ((await store.connection()).status !== 'connected') return [];
   const reports = await runRoutes(services);
   for (const { route, problem } of reports) await store.setHealth(route, Date.now(), problem ?? null);
@@ -51,8 +52,9 @@ async function runRoute(services: Services, route: Route, labels: Map<string, st
       if (!row) break;
       const outcome = await deliver(services, route, labelId, row);
       report.outcomes.push({ ...outcome, messageId: row.messageId });
-      // After a failure the app may be down, so leave the rest for the next run.
-      if (outcome.result === 'failed' || outcome.result === 'signed_out') break;
+      // The app or Gmail is unavailable, so leave the rest for the next run. When only this
+      // message failed, carry on: one bad message must not hold up the good ones.
+      if (outcome.unavailable) break;
     }
     if (route.moveTo) report.moved = await moveDelivered(services, route, route.moveTo, labelId, labels);
   } catch (error) {

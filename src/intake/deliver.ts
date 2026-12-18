@@ -19,21 +19,30 @@ const ANSWER_TIMEOUT = 30_000;
 /** CONTRACT.md promises receiving apps that a body is never larger. */
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
 
-export type Outcome = { result: 'delivered' | 'skipped' | 'failed' | 'signed_out'; note: string | null };
+/** `unavailable`: the app or Gmail can't be used right now, so other messages would fail too. */
+export type Outcome = { result: 'delivered' | 'skipped' | 'failed' | 'signed_out'; note: string | null; unavailable?: boolean };
 
-class DeliveryError extends Error {}
+/** Too many requests, and what proxies answer when the app behind them is down. */
+const UNAVAILABLE = [429, 502, 503, 504];
+
+class DeliveryError extends Error {
+  constructor(message: string, readonly unavailable = false) {
+    super(message);
+  }
+}
 
 export const eventId = async (mailbox: string, route: string, messageId: string): Promise<string> =>
   `em_${await sha256([mailbox, route, messageId].join('\n'))}`;
 
 export async function deliver(services: Services, route: Route, labelId: string, row: MessageRow): Promise<Outcome> {
   const { store } = services;
-  const { result, note } = await attempt(services, route, labelId, row);
+  const outcome = await attempt(services, route, labelId, row);
+  const { result, note } = outcome;
   const now = Date.now();
   if (result === 'failed') await store.fail(row.id, row.attempts, note ?? 'Failed', now);
   else if (result === 'signed_out') await store.release(row.id, row.attempts, now);
   else await store.finish(row.id, row.attempts, result, note, result === 'delivered' && route.moveTo !== null, now);
-  return { result, note };
+  return outcome;
 }
 
 async function attempt(services: Services, route: Route, labelId: string, row: MessageRow): Promise<Outcome> {
@@ -71,10 +80,10 @@ async function attempt(services: Services, route: Route, labelId: string, row: M
     return { result: 'delivered', note: null };
   } catch (error) {
     if (error instanceof GmailError) {
-      if (error.kind === 'signed_out') return { result: 'signed_out', note: error.message };
-      return { result: 'failed', note: error.message };
+      if (error.kind === 'signed_out') return { result: 'signed_out', note: error.message, unavailable: true };
+      return { result: 'failed', note: error.message, unavailable: error.kind === 'busy' };
     }
-    if (error instanceof DeliveryError) return { result: 'failed', note: error.message };
+    if (error instanceof DeliveryError) return { result: 'failed', note: error.message, unavailable: error.unavailable };
     console.error(JSON.stringify({ event: 'message_error', route: route.name, message: error instanceof Error ? error.message : 'unknown' }));
     return { result: 'failed', note: 'This server could not process the message. The server log has details.' };
   }
@@ -94,8 +103,8 @@ async function post({ fetcher }: Services, route: Route, event: EmailEvent): Pro
     });
   } catch (error) {
     const late = error instanceof Error && error.name === 'TimeoutError';
-    throw new DeliveryError(late ? 'The app did not answer within 30 seconds' : 'The app could not be reached');
+    throw new DeliveryError(late ? 'The app did not answer within 30 seconds' : 'The app could not be reached', true);
   }
   await response.body?.cancel().catch(() => {});
-  if (!response.ok) throw new DeliveryError(`The app answered with HTTP ${response.status}`);
+  if (!response.ok) throw new DeliveryError(`The app answered with HTTP ${response.status}`, UNAVAILABLE.includes(response.status));
 }

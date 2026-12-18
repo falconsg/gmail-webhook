@@ -166,9 +166,18 @@ export class IntakeTables {
 
   /**
    * Start watching a label from `cursor`. If an earlier start did not finish, its
-   * older cursor is kept, so nothing that arrived in between is missed.
+   * older cursor is kept, so nothing that arrived in between is missed. When the route
+   * had another label before, a person decides about what was still queued from it.
    */
-  startRoute(name: string, labelId: string, cursor: string): void {
+  startRoute(name: string, labelId: string, cursor: string, now: number): void {
+    this.sql.exec(
+      `UPDATE messages SET status = 'parked', updated = ?, note = 'The label of this route was changed before delivery'
+       WHERE route = ? AND status = 'queued' AND by_hand = 0 AND EXISTS(SELECT 1 FROM routes WHERE name = ? AND label_id <> ?)`,
+      now,
+      name,
+      name,
+      labelId,
+    );
     this.sql.exec(
       `INSERT INTO routes(name, label_id, cursor) VALUES(?, ?, ?)
        ON CONFLICT(name) DO UPDATE SET label_id = excluded.label_id, cursor = excluded.cursor, ready = 0
@@ -226,6 +235,23 @@ export class IntakeTables {
     );
   }
 
+  /** Queue messages that were passed over because they were in Spam or Trash, and no longer are. */
+  addRescued(route: string, messageIds: string[], now: number): number {
+    return messageIds.reduce(
+      (count, id) =>
+        count +
+        this.rows(
+          `UPDATE messages SET status = 'queued', attempts = 0, next_attempt = ?, updated = ?, note = NULL
+           WHERE route = ? AND message_id = ? AND status = 'skipped' RETURNING id`,
+          now,
+          now,
+          route,
+          id,
+        ).length,
+      0,
+    );
+  }
+
   /** Queue only messages never seen before. Used when the label had to be listed from scratch. */
   addUnseen(route: string, messageIds: string[], now: number): number {
     return messageIds.reduce(
@@ -244,6 +270,16 @@ export class IntakeTables {
   }
 
   // Delivering
+
+  /** Park what is queued for routes that are no longer in the settings, so a person sees it. */
+  parkOthers(routes: string[], now: number): void {
+    this.sql.exec(
+      `UPDATE messages SET status = 'parked', updated = ?, note = 'This route is no longer in the settings'
+       WHERE status = 'queued' AND route NOT IN (${routes.map(() => '?').join(', ')})`,
+      now,
+      ...routes,
+    );
+  }
 
   /**
    * Take the next message that is due. The attempt is counted before the work

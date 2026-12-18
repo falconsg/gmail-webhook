@@ -4,8 +4,8 @@ import { IntakeTables, type Store } from './store';
 
 type Args<K extends keyof IntakeTables> = Parameters<IntakeTables[K]>;
 
-/** One instance holds everything. Each method hands over to IntakeTables. */
-export class IntakeStore extends DurableObject<Env> {
+/** One instance holds everything. Each method hands over to IntakeTables; "implements" makes a forgotten one a type error. */
+export class IntakeStore extends DurableObject<Env> implements Record<keyof IntakeTables, unknown> {
   private readonly tables: IntakeTables;
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -28,7 +28,9 @@ export class IntakeStore extends DurableObject<Env> {
   setHealth(...a: Args<'setHealth'>) { return this.tables.setHealth(...a); }
   addBefore(...a: Args<'addBefore'>) { return this.tables.addBefore(...a); }
   addNew(...a: Args<'addNew'>) { return this.tables.addNew(...a); }
+  addRescued(...a: Args<'addRescued'>) { return this.tables.addRescued(...a); }
   addUnseen(...a: Args<'addUnseen'>) { return this.tables.addUnseen(...a); }
+  parkOthers(...a: Args<'parkOthers'>) { return this.tables.parkOthers(...a); }
   claim(...a: Args<'claim'>) { return this.tables.claim(...a); }
   describe(...a: Args<'describe'>) { return this.tables.describe(...a); }
   finish(...a: Args<'finish'>) { return this.tables.finish(...a); }

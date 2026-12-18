@@ -19,7 +19,7 @@ export async function findNewMessages({ gmail, store }: Services, route: Route, 
   if (!state?.ready) {
     // First look at this label. Take the history position before listing, so that a
     // message arriving during the listing is found by the history call below.
-    await store.startRoute(route.name, labelId, await gmail.historyId());
+    await store.startRoute(route.name, labelId, await gmail.historyId(), Date.now());
     for await (const ids of gmail.messagesWithLabel(labelId)) await store.addBefore(route.name, ids, Date.now());
     state = (await load())!;
     how = 'started';
@@ -30,6 +30,7 @@ export async function findNewMessages({ gmail, store }: Services, route: Route, 
   try {
     for await (const page of gmail.newSince(state.cursor, labelId)) {
       queued += await store.addNew(route.name, page.ids, Date.now());
+      queued += await store.addRescued(route.name, page.rescued, Date.now());
       cursor = page.cursor;
     }
   } catch (error) {

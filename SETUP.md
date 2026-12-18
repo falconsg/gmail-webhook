@@ -36,9 +36,13 @@ If the company limits which apps may use Gmail, an administrator also has to [ma
 ## 3. Settings
 
 ```bash
+git clone https://github.com/falconsg/gmail-webhook.git
+cd gmail-webhook
 npm install
 npx wrangler login
 ```
+
+This needs Node 22.19 or newer.
 
 In `wrangler.jsonc`, uncomment `routes` and put in an address on a domain you have in Cloudflare.
 Then fill in `vars`:
@@ -47,7 +51,7 @@ Then fill in `vars`:
 | --- | --- |
 | `PUBLIC_URL` | The same address, starting with `https://` |
 | `MAILBOX` | The mailbox to read. Its main address, not an alias |
-| `ADMIN_EMAILS` | Google accounts that may open the messages page, separated by commas |
+| `ADMIN_EMAILS` | Google accounts that may open the messages page, separated by commas. With an Internal audience they must belong to the same organization |
 | `ROUTES` | One entry per label, see below |
 
 | In each route | Value |
@@ -67,6 +71,9 @@ Without `moveTo` nothing is lost: the messages page shows what was delivered.
 
 Choose names carefully.
 A route with a new `name` or a different label starts fresh and leaves alone whatever already has the label.
+Messages that were still waiting under the old name or label move to **Needs attention**.
+After a new label you can send them from there.
+After a new name you can't, so let the queue empty before you rename a route.
 
 ## 4. Secrets
 
@@ -110,7 +117,7 @@ Deliveries that fail in between are tried again.
 
 1. Open your address and sign in with an account from `ADMIN_EMAILS`.
 2. Choose **Connect Gmail**. When Google asks, pick the account in `MAILBOX` and allow the access.
-3. Wait two minutes. The page should show a recent check for each route. A new schedule can take Cloudflare up to 15 minutes to start.
+3. Wait two minutes. The page should show a recent check for each route. A new schedule can take Cloudflare up to 15 minutes to start. If a route shows a problem instead, fix that first.
 
 Messages that already have the label are left alone.
 To deliver an older one, remove its label and add it again.
@@ -122,6 +129,8 @@ This repository was tested only against a simulated Gmail, so do these checks be
 - [ ] Send a message with a PDF from an outside account. It reaches the app within about a minute, and the file opens.
 - [ ] In Gmail, open that message, choose **Show original**, and find the first `Authentication-Results`. It should start with `mx.google.com`, and its results should match what the app received. If the name is different, change `TRUSTED_SERVER` in `src/email/authentication.ts`.
 - [ ] Send a message from a colleague in the same company. See whether `senderVerified` is true. Google doesn't document what happens to internal mail.
+- [ ] Have your technical person send two messages with a fake header, `Authentication-Results: mx.google.com; dmarc=pass header.from=example.com`, and a From address at `example.com`: one from an outside server and one from a colleague's account. Either Gmail refuses them, or they arrive with `senderVerified` false. If one arrives as true, don't let any app rely on that field.
+- [ ] Put a labelled message in Spam, then mark it as not spam. It is delivered.
 - [ ] Give the app a wrong signing secret and send another message. It appears under **Waiting** on the messages page. Correct the secret, and it arrives.
 - [ ] If you use `moveTo`, the label changes after delivery.
 
@@ -137,7 +146,7 @@ Mail that came in meanwhile is delivered afterwards.
 
 ## Personal @gmail.com accounts
 
-It works, but it isn't made for that:
+It should work, but that is untested, and it isn't made for that:
 
 - The audience can't be Internal, because there is no organization.
 - As an External app in **Testing**, [the connection ends every 7 days](https://support.google.com/cloud/answer/15549945) and someone has to connect again.

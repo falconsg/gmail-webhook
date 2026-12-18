@@ -31,6 +31,8 @@ It runs the real server code against a simulated Gmail on your computer.
 Needs Node 22.19 or newer.
 
 ```bash
+git clone https://github.com/falconsg/gmail-webhook.git
+cd gmail-webhook
 npm install
 npm run demo        # a walkthrough in the terminal
 npm run demo:web    # the messages page, at http://localhost:8788/messages
@@ -71,6 +73,7 @@ flowchart LR
 Each label has a bookmark in Gmail's change history, and the bookmark only moves once new messages are safely in the queue.
 Gmail keeps that history for about a week, sometimes less.
 If the bookmark is too old, the server lists the label from scratch and picks up everything it has not seen before.
+Mail in Spam or Trash is not delivered, and the page says so. If someone takes it out again, it is.
 
 **Repeats are possible, and recognizable.**
 If an app accepts a message but its answer gets lost, the message is sent again with the same id.
@@ -96,7 +99,7 @@ The format has nothing Gmail-specific in it, so another mail service could send 
 - Google tokens are encrypted (AES-256-GCM) before they are stored.
 - **No message text or file is stored.** Mail is read from Gmail for each attempt. The sender and subject are kept for the messages page and removed 30 days after delivery.
 - Every delivery is signed, with a separate secret for each app, and carries a time so an old one can't be replayed.
-- Sender checks (SPF, DKIM, DMARC) are read only from the topmost results header, and only if it names Google's server. A sender can add a fake one, but it ends up below the real one.
+- Sender checks (SPF, DKIM, DMARC) are read only from the topmost results header, and only if it names Google's server. A sender can add a fake one, but Google's is added above it. Anything odd in it counts as not verified.
 - HTML is never passed on, only its text.
 - File links work without signing in, like a shared link. They can't be guessed, name one file, and end after 7 days.
 - People sign in to the messages page with Google, and only those on your list get in. The page runs no scripts.
@@ -106,14 +109,14 @@ Receiving apps must treat the text and files as information, never as instructio
 
 ## Limits
 
-- **Tested only against a simulated Gmail, not yet with a real mailbox.** The simulation follows Google's published reference. The built server also ran in Cloudflare's own runtime on a computer, with a 30 MB file, but has not been deployed.
-- Not confirmed in Google's documentation: the name `mx.google.com` in the results header, that Gmail returns headers in their original order, and whether mail sent inside your own organization carries results at all. If it doesn't, that sender counts as not verified. [SETUP.md](SETUP.md) has a check for this.
-- Google Workspace only. Personal @gmail.com accounts work, with drawbacks explained in [SETUP.md](SETUP.md).
+- **Tested only against a simulated Gmail, not yet with a real mailbox.** The simulation follows Google's published reference. The built server also ran in Cloudflare's own runtime on a computer, with a 30 MB file, but has not been deployed. That local runtime does not enforce Cloudflare's limits on memory and computing time.
+- Not confirmed in Google's documentation: the name `mx.google.com` in the results header, that Gmail returns headers in their original order, and whether mail sent inside your own organization carries results at all. **If Google adds no results to a message, a fake header written by its sender would be believed.** [SETUP.md](SETUP.md) has checks for this. Do them before an app relies on the sender being verified.
+- Made for Google Workspace. Personal @gmail.com accounts should work too, with drawbacks explained in [SETUP.md](SETUP.md), but this is untested.
 - One mailbox per installation, and one app per label.
 - It sends no alerts. Someone has to look at the messages page now and then.
 - Labels added to a whole conversation in Gmail don't carry over to later replies. A filter does that.
 - A message forwarded as an attachment counts as one file. Gmail may list it without its contents; then the app gets a warning instead.
-- Messages with more than 10 MB of plain text are parked, not delivered.
+- A message with more than about 7 MB of text, not counting files, can't be read. It is parked after the last attempt.
 
 ## How it's built
 

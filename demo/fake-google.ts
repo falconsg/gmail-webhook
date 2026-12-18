@@ -24,7 +24,7 @@ interface Stored extends GmailMessage {
 
 interface HistoryRecord {
   id: number;
-  kind: 'messageAdded' | 'labelAdded';
+  kind: 'messageAdded' | 'labelAdded' | 'labelRemoved';
   messageId: string;
   labelIds: string[];
 }
@@ -79,6 +79,13 @@ export class FakeGoogle {
     const labelId = this.labelId(name);
     this.messages.get(messageId)!.labelIds.push(labelId);
     this.record('labelAdded', messageId, [labelId]);
+  }
+
+  unlabel(messageId: string, name: string): void {
+    const labelId = this.labelId(name);
+    const message = this.messages.get(messageId)!;
+    message.labelIds = message.labelIds.filter((l) => l !== labelId);
+    this.record('labelRemoved', messageId, [labelId]);
   }
 
   labelsOf(messageId: string): string[] {
@@ -156,7 +163,7 @@ export class FakeGoogle {
           this.record('labelAdded', message.id, [labelId]);
         }
       }
-      message.labelIds = message.labelIds.filter((l) => !(body.removeLabelIds ?? []).includes(l));
+      for (const labelId of body.removeLabelIds ?? []) if (message.labelIds.includes(labelId)) this.unlabel(message.id, this.labels.get(labelId)!);
       return json({ id: message.id, threadId: message.threadId, labelIds: message.labelIds });
     }
     if (message && !sub) {
@@ -197,7 +204,9 @@ export class FakeGoogle {
       return {
         id: String(r.id),
         messages: [{ id: r.messageId, threadId: r.messageId }],
-        ...(r.kind === 'messageAdded' ? { messagesAdded: [{ message: { ...ref, labelIds: r.labelIds } }] } : { labelsAdded: [{ message: ref, labelIds: r.labelIds }] }),
+        ...(r.kind === 'messageAdded' ? { messagesAdded: [{ message: { ...ref, labelIds: r.labelIds } }] } : {}),
+        ...(r.kind === 'labelAdded' ? { labelsAdded: [{ message: ref, labelIds: r.labelIds }] } : {}),
+        ...(r.kind === 'labelRemoved' ? { labelsRemoved: [{ message: ref, labelIds: r.labelIds }] } : {}),
       };
     });
     return json({ ...(history.length ? { history } : {}), ...(nextPageToken ? { nextPageToken } : {}), historyId: String(this.clock) });

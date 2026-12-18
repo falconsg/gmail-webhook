@@ -8,6 +8,8 @@ import { readAuthentication } from './authentication';
 import { htmlToText } from './html-to-text';
 
 const MAX_TEXT = 200_000;
+/** How much of one body is read. Far more than MAX_TEXT, because most of an HTML body is markup. */
+const MAX_BODY_BYTES = 4 * 1024 * 1024;
 
 /** Opens the bytes of a part that Gmail keeps separately. */
 export type OpenAttachment = (attachmentId: string) => Promise<ReadableStream<Uint8Array>>;
@@ -21,19 +23,28 @@ export async function readMessage(
   const warnings: EmailWarning[] = [];
   const { bodies, files } = sortParts(message.payload);
   const texts = { plain: [] as string[], html: [] as string[] };
-  for (const part of bodies) texts[isHtml(part) ? 'html' : 'plain'].push(await partText(part, open));
+  const cutOff = { plain: false, html: false };
+  for (const part of bodies) {
+    const kind = isHtml(part) ? 'html' : 'plain';
+    const { text, complete } = await partText(part, open);
+    texts[kind].push(text);
+    if (!complete) cutOff[kind] = true;
+  }
 
   const html = texts.html.length ? texts.html.join('\n') : null;
-  const htmlText = html === null ? null : clean(htmlToText(html));
-  const text = texts.plain.length ? clean(texts.plain.join('\n')) : (htmlText ?? '');
+  const converted = html === null ? null : htmlToText(html);
+  if (converted && !converted.complete) cutOff.html = true;
+  const htmlText = converted && clean(converted.text);
+  const hasPlain = texts.plain.length > 0;
+  const text = hasPlain ? clean(texts.plain.join('\n')) : (htmlText ?? '');
 
   const all = (name: string) => headers(message.payload, name);
   const first = (name: string) => decodeWords(all(name)[0] ?? '').trim();
   const senders = all('from').flatMap(addresses);
   const from = senders.length === 1 && all('from').length === 1 ? senders[0] : null;
   if (!from) warnings.push('sender_unclear');
-  if (text.length > MAX_TEXT) warnings.push('text_truncated');
-  if (htmlText && htmlText.length > MAX_TEXT) warnings.push('html_text_truncated');
+  if (text.length > MAX_TEXT || (hasPlain ? cutOff.plain : cutOff.html)) warnings.push('text_truncated');
+  if (htmlText !== null && (htmlText.length > MAX_TEXT || cutOff.html)) warnings.push('html_text_truncated');
 
   const attachments: EmailAttachment[] = [];
   for (const part of files) {
@@ -53,7 +64,7 @@ export async function readMessage(
     });
   }
 
-  const sentAt = new Date(first('date').replace(/\s*\([^)]*\)\s*$/, ''));
+  const sentAt = new Date(first('date').slice(0, 200).replace(/\s*\([^)]*\)\s*$/, ''));
   return {
     message: {
       id: message.id,
@@ -124,21 +135,39 @@ function headers(part: GmailPart, name: string): string[] {
   return (part.headers ?? []).filter((h) => h.name.toLowerCase() === name).map((h) => h.value);
 }
 
-async function partText(part: GmailPart, open: OpenAttachment): Promise<string> {
+async function partText(part: GmailPart, open: OpenAttachment): Promise<{ text: string; complete: boolean }> {
   const stream = await openPart(part, open);
-  if (!stream) return '';
-  const bytes = await new Response(stream as ReadableStream<Uint8Array<ArrayBuffer>>).arrayBuffer();
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-  } catch {
-    // Not UTF-8, so use the character set the sender declared.
+  if (!stream) return { text: '', complete: true };
+  const { bytes, complete } = await readStart(stream, MAX_BODY_BYTES);
+  const declared = /charset\s*=\s*"?([^\s";]+)/i.exec(headers(part, 'content-type')[0] ?? '')?.[1];
+  // Valid UTF-8 is taken as UTF-8 whatever the sender declared. Only iso-2022 text, common
+  // in Japan, also looks like valid UTF-8, so there the declaration goes first.
+  const charsets = declared && /^iso-2022-/i.test(declared) ? [declared, 'utf-8'] : ['utf-8', declared];
+  for (const charset of charsets) {
+    try {
+      // "stream" because the last character may be cut in half.
+      if (charset) return { text: new TextDecoder(charset, { fatal: charset === 'utf-8' }).decode(bytes, { stream: !complete }), complete };
+    } catch {
+      // Not in this character set, or one we don't know.
+    }
   }
-  const charset = /charset\s*=\s*"?([^\s";]+)/i.exec(headers(part, 'content-type')[0] ?? '')?.[1];
-  try {
-    return new TextDecoder(charset ?? 'windows-1252').decode(bytes);
-  } catch {
-    return new TextDecoder('windows-1252').decode(bytes);
+  return { text: new TextDecoder('windows-1252').decode(bytes), complete };
+}
+
+/** Read up to `max` bytes and drop the rest. */
+async function readStart(stream: ReadableStream<Uint8Array>, max: number): Promise<{ bytes: Uint8Array; complete: boolean }> {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const reader = stream.getReader();
+  for (let next = await reader.read(); !next.done; next = await reader.read()) {
+    chunks.push(next.value);
+    size += next.value.length;
+    if (size > max) {
+      await reader.cancel().catch(() => {});
+      return { bytes: Buffer.concat(chunks).subarray(0, max), complete: false };
+    }
   }
+  return { bytes: Buffer.concat(chunks), complete: true };
 }
 
 async function measure(stream: ReadableStream<Uint8Array>): Promise<{ size: number; sha256: string }> {

@@ -25,9 +25,7 @@ export function readAuthentication(headers: string[], fromAddress: string | null
 
   const spf = parsed.results.filter((r) => r.method === 'spf');
   const dmarc = parsed.results.filter((r) => r.method === 'dmarc');
-  // Google gives one SPF and one DMARC result. The SPF comment repeats text chosen by the
-  // sender, so a second result could be smuggled in. Two results mean none can be trusted.
-  if (spf.length > 1 || dmarc.length > 1) return NONE;
+  if (looksTampered(parsed.results)) return NONE;
 
   const authentication: EmailAuthentication = {
     checkedBy: TRUSTED_SERVER,
@@ -41,6 +39,24 @@ export function readAuthentication(headers: string[], fromAddress: string | null
   const { result, domain } = authentication.dmarc ?? {};
   authentication.senderVerified = result === 'pass' && Boolean(sender) && Boolean(domain) && (sender === domain || sender.endsWith(`.${domain}`));
   return authentication;
+}
+
+/**
+ * The comment after the SPF result repeats the sender's address, so a sender can try to
+ * end that comment early and write a DMARC result of their own. Google gives one SPF and
+ * one DMARC result, in that order, and puts smtp.mailfrom right after the SPF comment. A
+ * smuggled result always breaks that: it comes between the SPF result and smtp.mailfrom.
+ */
+function looksTampered(results: Result[]): boolean {
+  const spf = results.findIndex((r) => r.method === 'spf');
+  const dmarc = results.findIndex((r) => r.method === 'dmarc');
+  const hasSmtp = (r: Result) => [...r.properties.keys()].some((name) => name.startsWith('smtp.'));
+  return (
+    results.filter((r) => r.method === 'spf').length > 1 ||
+    results.filter((r) => r.method === 'dmarc').length > 1 ||
+    (dmarc >= 0 && dmarc < spf) ||
+    results.some((r, i) => hasSmtp(r) !== (i === spf))
+  );
 }
 
 function check(result: Result, properties: string[]): EmailCheck {
@@ -58,8 +74,8 @@ function parse(header: string): { server: string; results: Result[] } | null {
   const results: Result[] = [];
   for (const words of segments.slice(1)) {
     const [head, ...rest] = words;
-    const found = /^([a-z0-9-]+)(?:\/\d+)?=([a-z]+)$/i.exec(head ?? '');
-    if (!found) continue; // "none", or something we don't know
+    // "none", or something we don't know, gets an empty method and is otherwise ignored.
+    const found = /^([a-z0-9-]+)(?:\/\d+)?=([a-z]+)$/i.exec(head ?? '') ?? ['', '', ''];
     const properties = new Map<string, string>();
     for (const word of rest) {
       const at = word.indexOf('=');
@@ -70,7 +86,11 @@ function parse(header: string): { server: string; results: Result[] } | null {
   return { server, results };
 }
 
-/** Split on ";" and spaces, leaving out (comments) and respecting "quoted text". Null when either is left open. */
+/**
+ * Split on ";" and spaces, leaving out (comments) and respecting "quoted text". Null when
+ * either is left open, or when a comment holds a quote, a semicolon or a backslash: then it
+ * repeats a sender's address that was written to confuse programs like this one.
+ */
 function split(header: string): string[][] | null {
   const segments: string[][] = [[]];
   let word = '';
@@ -82,9 +102,9 @@ function split(header: string): string[][] | null {
   };
   for (let i = 0; i < header.length; i++) {
     const char = header[i];
-    if (char === '\\' && (quoted || depth)) {
-      i++;
-      if (quoted) word += header[i] ?? '';
+    if (depth && '";\\'.includes(char)) return null;
+    if (char === '\\' && quoted) {
+      word += header[++i] ?? '';
     } else if (quoted) {
       if (char === '"') quoted = false;
       else word += char;
@@ -92,6 +112,8 @@ function split(header: string): string[][] | null {
       depth++;
     } else if (depth) {
       if (char === ')') depth--;
+    } else if (char === ')') {
+      return null;
     } else if (char === '"') {
       quoted = true;
     } else if (char === ';') {

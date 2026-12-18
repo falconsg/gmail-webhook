@@ -27,7 +27,7 @@ export interface EmailEvent {
 
 export type EmailWarning =
   | 'sender_unclear' // No single From address, so `from` is null.
-  | 'text_truncated' // `text` was longer than 200,000 characters and was cut.
+  | 'text_truncated' // `text` was cut, usually because it was longer than 200,000 characters.
   | 'html_text_truncated' // The same for `htmlText`.
   | 'attachment_unavailable'; // The mail service listed an attachment without its contents.
 
@@ -98,9 +98,12 @@ export interface EmailCheck {
 }
 
 export class IntakeError extends Error {
-  /** `status` is the HTTP status to answer with. */
-  constructor(message: string, readonly status: number) {
+  /** The HTTP status to answer with. */
+  readonly status: number;
+
+  constructor(message: string, status: number) {
     super(message);
+    this.status = status;
     this.name = 'IntakeError';
   }
 }
@@ -164,29 +167,24 @@ export async function downloadAttachment(
   return bytes;
 }
 
+/** Read at most `max` bytes, straight into one block, so that a large file is in memory only once. */
 async function readLimited(
   stream: ReadableStream<Uint8Array> | null,
   max: number,
   tooLarge: () => Error,
 ): Promise<Uint8Array<ArrayBuffer>> {
-  const chunks: Uint8Array[] = [];
+  const all = new Uint8Array(max);
   let size = 0;
   if (stream) {
     const reader = stream.getReader();
     for (let next = await reader.read(); !next.done; next = await reader.read()) {
-      size += next.value.length;
-      if (size > max) {
+      if (size + next.value.length > max) {
         await reader.cancel();
         throw tooLarge();
       }
-      chunks.push(next.value);
+      all.set(next.value, size);
+      size += next.value.length;
     }
   }
-  const all = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) {
-    all.set(chunk, offset);
-    offset += chunk.length;
-  }
-  return all;
+  return all.subarray(0, size);
 }
